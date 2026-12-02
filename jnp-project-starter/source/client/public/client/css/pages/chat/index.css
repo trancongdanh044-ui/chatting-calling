@@ -204,6 +204,64 @@ body .main-row .chat .inner-body .inner-images img {
   cursor: pointer;
 }
 
+.chat .inner-body .inner-files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.chat .inner-body .inner-outcoming .inner-files {
+  justify-items: end;
+}
+
+.chat .inner-body .inner-files .icon-file {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 240px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid #dce6f4;
+  border-radius: 14px;
+  background: #f4f8ff;
+  color: #182b46;
+  text-decoration: none;
+}
+
+.chat .inner-body .inner-files a.icon-file:hover {
+  border-color: #a4c6f5;
+  background: #eaf3ff;
+}
+
+.chat .inner-body .inner-files .icon-file:focus-visible {
+  outline: 2px solid var(--messenger-blue);
+  outline-offset: 2px;
+}
+
+.chat .inner-body .inner-files .icon-file i {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #dceaff;
+  color: #225ba8;
+  font-size: 16px;
+}
+
+.chat .inner-body .inner-files .icon-file p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
 body .main-row .chat .inner-foot {
   flex-shrink: 0;
   padding: 12px 16px 16px;

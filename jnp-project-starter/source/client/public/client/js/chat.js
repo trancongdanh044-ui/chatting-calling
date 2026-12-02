@@ -2,17 +2,23 @@ import * as Popper from 'https://cdn.jsdelivr.net/npm/@popperjs/core@^2/dist/esm
 
 // Display timestamps locally without changing the message API.
 const messageTimeFormat = new Intl.DateTimeFormat('vi-VN', {
-  hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23'
 });
 const messageDateFormat = new Intl.DateTimeFormat('vi-VN', {
-  day: '2-digit', month: '2-digit', year: 'numeric'
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric'
 });
-const messageWeekdayFormat = new Intl.DateTimeFormat('vi-VN', { weekday: 'long' });
+const messageWeekdayFormat = new Intl.DateTimeFormat('vi-VN', {
+  weekday: 'long'
+});
 
 function sameMessageDay(first, second) {
-  return first.getFullYear() === second.getFullYear()
-    && first.getMonth() === second.getMonth()
-    && first.getDate() === second.getDate();
+  return first.getFullYear() === second.getFullYear() &&
+    first.getMonth() === second.getMonth() &&
+    first.getDate() === second.getDate();
 }
 
 function messageTimeLabel(date) {
@@ -39,9 +45,9 @@ function decorateMessageTime(message) {
   const previous = message.previousElementSibling;
   const previousTime = previous?.dataset.messageTime;
   const previousDate = previousTime ? new Date(previousTime) : null;
-  if (!previousDate || Number.isNaN(previousDate.getTime())
-    || !sameMessageDay(date, previousDate)
-    || date - previousDate >= 15 * 60 * 1000) {
+  if (!previousDate || Number.isNaN(previousDate.getTime()) ||
+    !sameMessageDay(date, previousDate) ||
+    date - previousDate >= 15 * 60 * 1000) {
     const separator = document.createElement('time');
     separator.className = 'message-time-separator';
     separator.dateTime = date.toISOString();
@@ -83,53 +89,79 @@ if (messageForm) {
   const chat = document.querySelector(".chat");
   const myUserId = chat.getAttribute("my-user-id");
   const myUserName = chat.getAttribute("my-user-name");
-  messageForm.addEventListener('submit', (e) => {
+  messageForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const input = messageForm.querySelector('input[name="content"]');
-    const content = input.value;
-    let images = upload.cachedFileArray || [];
-    // console.log(content);
-    if (content || images.length > 0) {
-      socket.emit("CLIENT_SEND_MESSAGE", {
-        content,
-        images,
-        myUserId,
-        myUserName
-      });
+    const content = input.value.trim();
+    const selectedFiles = upload.cachedFileArray || [];
+    let images = [];
+    console.log(content);
+    let documents = [];
+
+    for (const file of selectedFiles) {
+      if (file.type.startsWith("image/")) {
+        images.push(file);
+      } else {
+        documents.push(file);
+      }
     }
+    if (!content && !images.length && !documents.length) return;
+
+    let fileArray;
+    try {
+      fileArray = await Promise.all(
+        documents.map(async (file) => ({
+          name: file.name,
+          data: await file.arrayBuffer(),
+        }))
+      )
+    } catch (error) {
+      console.log(error);
+      alert("Không thể đọc tệp đã chọn !");
+      return;
+    }
+    socket.emit("CLIENT_SEND_MESSAGE", {
+      content,
+      images,
+      fileArray,
+      myUserId,
+      myUserName
+    });
     // upload.emulateInputSelection(); // to open image browser  
     upload.resetPreviewPanel(); // clear all selected images
     input.value = "";
     images = [];
+    documents = [];
   });
 }
 // Hết gửi tin nhắn
 
 // Bắt thay đối danh sách phòng chat khi có tin nhắn mới
-socket.on("SERVER_RETURN_SORT_ROOM_CHAT", (data) =>{
-  console.log(data);
+socket.on("SERVER_RETURN_SORT_ROOM_CHAT", (data) => {
+  // console.log(data);
   const menuItem = document.querySelector("[menu-item]");
   const roomChat = menuItem.querySelector(`[room-chat-id="${data.roomChatId}"]`);
-  if(roomChat){
+  if (roomChat) {
     menuItem.removeChild(roomChat);
     roomChat.querySelector(".message-brief").innerHTML = `<b>Có tin nhắn mới !</b>`
-    menuItem.prepend(roomChat); 
-  }
-  else{
+    menuItem.prepend(roomChat);
+  } else {
     console.log("Bạn không có phòng này !");
   }
-  console.log(roomChat);
+  // console.log(roomChat);
 });
 // Hết bắt thay đối danh sách phòng chat khi có tin nhắn mới
 
 
 // SERVER_RETURN_MESSAGE
 socket.on("SERVER_RETURN_MESSAGE", (data) => {
+  console.log(data);
   const myUserId = document.querySelector("[my-user-id]").getAttribute("my-user-id");
   const body = document.querySelector(".chat .inner-body");
   const div = document.createElement("div");
   let html = ``;
-  let htmlImages = ``
+  let htmlImages = ``;
+  let htmlFiles = ``;
 
   if (myUserId == data.userId) {
     div.classList.add("inner-outcoming");
@@ -153,12 +185,23 @@ socket.on("SERVER_RETURN_MESSAGE", (data) => {
   if (data.images.length > 0) {
     htmlImages = `<div class="inner-images">`;
     for (const image of data.images) {
-      htmlImages += `<img src="${image}" alt="Ảnh" width="250px" height="auto">`
+      htmlImages += `<img src="${image}" alt="Ảnh" width="250px" height="auto">`;
     }
     htmlImages += `</div>`;
   }
-
-  html += htmlImages + `</div>`
+  if(data.files.length > 0){
+    htmlFiles = `<div class="inner-files">`;
+    for(const file of data.files){
+      const downloadUrl = file.fileUrl.replace('/upload/', '/upload/fl_attachment/')
+      htmlFiles += `
+        <a class="icon-file" href=${downloadUrl} download=${file.fileName}>
+          <i class="fa-solid fa-file" aria-hidden="true"></i>
+          <p>${file.fileName}</p>
+        </a>`;
+    }
+    htmlFiles += `</div>`;
+  }
+  html += htmlImages + htmlFiles + `</div>`
 
   div.innerHTML = html;
 
@@ -189,7 +232,9 @@ socket.on("SERVER_RETURN_CALL_LOG", (data) => {
 
   const myUserId = chatBox.getAttribute("my-user-id");
   const isOutcoming = String(myUserId) === String(data.userId);
-  const { callType = "video", status = "missed", duration = 0 } = data.callInfo || {};
+  const {
+    callType = "video", status = "missed", duration = 0
+  } = data.callInfo || {};
 
   let title = callType === "audio" ? "Cuộc gọi thoại" : "Cuộc gọi video";
   let subtitle = "Nhấn để gọi lại";
@@ -249,9 +294,9 @@ document.addEventListener("click", (e) => {
   if (!btnRecall) return;
 
   const callType = btnRecall.getAttribute("data-call-type");
-  const selector = callType === "audio"
-    ? ".chat .inner-head .box-tool [call]"
-    : ".chat .inner-head .box-tool [video-call]";
+  const selector = callType === "audio" ?
+    ".chat .inner-head .box-tool [call]" :
+    ".chat .inner-head .box-tool [video-call]";
   const triggerBtn = document.querySelector(selector);
   if (triggerBtn) triggerBtn.click();
 });
@@ -362,7 +407,7 @@ if (infoPanel && infoToggle) {
   });
   document.addEventListener('click', event => {
     if (!infoPanel.hidden && window.matchMedia('(max-width: 1199px)').matches &&
-        !infoPanel.contains(event.target) && !infoToggle.contains(event.target)) {
+      !infoPanel.contains(event.target) && !infoToggle.contains(event.target)) {
       setInfoOpen(false);
     }
   });
@@ -370,7 +415,12 @@ if (infoPanel && infoToggle) {
   if (messageBody) {
     new MutationObserver(() => {
       if (!infoPanel.hidden) updateInfoMedia();
-    }).observe(messageBody, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+    }).observe(messageBody, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['src']
+    });
   }
 }
 // End Chat Info
@@ -410,15 +460,15 @@ if (memberSection) {
 
 // Rời khỏi nhóm && Giải tán nhóm
 const formDataGroup = document.querySelector("[form-data-group]");
-if(formDataGroup){
-  formDataGroup.addEventListener('submit', (e) =>{
+if (formDataGroup) {
+  formDataGroup.addEventListener('submit', (e) => {
     e.preventDefault();
     const dataGroupAction = formDataGroup.getAttribute("data-group-action");
     const dataRoomId = formDataGroup.getAttribute("data-room-id");
     let action = "";
-    if(dataGroupAction === "leave") {
+    if (dataGroupAction === "leave") {
       action = `/group/leave/${dataRoomId}?_method=PATCH`;
-    }else if(dataGroupAction === "disband"){
+    } else if (dataGroupAction === "disband") {
       action = `/group/disband/${dataRoomId}?_method=PATCH`;
     }
     formDataGroup.action = action;

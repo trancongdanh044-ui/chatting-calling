@@ -6,7 +6,10 @@ const chatSchema = new mongoose.Schema(
     room_chat_id: String,
     content: String,
     images: Array,
-    files: Array,
+    files: [{
+      fileName: String,
+      fileUrl: String
+    }],
     type: {
       type: String,
       enum: ["message", "call"],

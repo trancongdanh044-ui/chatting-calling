@@ -1,5 +1,12 @@
 if(myRoomChat)
-  .chat(my-user-id=myUser.id my-user-name=myUser.fullName data-call-room-id=myRoomChat.id data-call-room-type=myRoomChat.typeRoom data-call-peer-id=(myRoomChat.friendId || "") data-call-name=myRoomChat.title data-call-avatar=myRoomChat.avatar)
+  .chat(my-user-id=myUser.id 
+        my-user-name=myUser.fullName 
+        data-call-room-id=myRoomChat.id 
+        data-call-room-type=myRoomChat.typeRoom 
+        data-call-peer-id=(myRoomChat.friendId || "") 
+        data-call-name=myRoomChat.title 
+        data-call-avatar=myRoomChat.avatar
+    )
     .inner-head
       div(class="box-user" my-friend-id=(myRoomChat.friendId || ""))
         a(class="user-avatar" href=`/profile/detail/${myRoomChat.friendId}`)
@@ -59,6 +66,13 @@ if(myRoomChat)
                   .inner-images
                     each image in chat.images 
                       img(src=image, alt="Ảnh" width="250px" height="auto")
+                if chat.files && chat.files.length
+                  .inner-files
+                    each file in chat.files
+                      - const downloadUrl = file.fileUrl.replace('/upload/', '/upload/fl_attachment/')
+                      a.icon-file(href=downloadUrl download=file.fileName)
+                        i.fa-solid.fa-file(aria-hidden="true")
+                        p= file.fileName
           else
             if(chat.type == "call")
               - const info = chat.callInfo || {};
@@ -94,6 +108,13 @@ if(myRoomChat)
                 .inner-images
                   each image in chat.images 
                     img(src=image, alt="Ảnh" width="250px" height="auto")
+              if chat.files && chat.files.length
+                .inner-files
+                  each file in chat.files
+                    - const downloadUrl = file.fileUrl.replace('/upload/', '/upload/fl_attachment/')
+                    a.icon-file(href=downloadUrl download=file.fileName)
+                      i.fa-solid.fa-file(aria-hidden="true")
+                      p= file.fileName
       //- div(class="inner-list-typing")
       //-   div(class="box-typing")
       //-     div(class="inner-name") Lê Văn A
@@ -117,6 +138,11 @@ if(myRoomChat)
           placeholder="Nhập nội dung..."
           name="content"
         )
+        label(
+          for="file-upload-with-preview-upload-image" 
+          class="btn btn-primary mb-0 m-2"
+        ) 
+          <i class="fa-solid fa-file"></i>
         label(
           for="file-upload-with-preview-upload-image" 
           class="btn btn-primary mb-0 m-2"

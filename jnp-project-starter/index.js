@@ -15,7 +15,7 @@ const app = express();
 const http = require('http');
 const server = http.createServer(app);
 const {Server} = require("socket.io");
-const io = new Server(server);
+const io = new Server(server, {maxHttpBufferSize: 5*1024*1024});
 const port = process.env.PORT;
 
 app.set("views", "./source/client/view");
