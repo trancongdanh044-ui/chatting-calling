@@ -494,3 +494,18 @@ if (formDataGroup) {
 //   }
 // });
 // // END SERVER RETURN LENGTH OF INVITATION
+
+// Hàm render lại trang thì luôn render tin nhắn mới nhất
+function scrollToLatestMessage() {
+  const chatBody = document.querySelector(".chat .inner-body");
+
+  if (chatBody) {
+    chatBody.scrollTop = chatBody.scrollHeight;
+  }
+}
+
+if (document.readyState === "complete") {
+  scrollToLatestMessage();
+} else {
+  window.addEventListener("load", scrollToLatestMessage, { once: true });
+}

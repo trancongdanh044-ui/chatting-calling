@@ -1,6 +1,6 @@
 //- =====================================================================
 //- chat-info.pug – THÔNG TIN HỘI THOẠI (cột phải, bấm nút ⓘ để ẩn/hiện)
-//- Ảnh và tệp đã gửi được chat.js tự tổng hợp từ các tin nhắn đang có
+//- Ảnh được chat.js tổng hợp, tài liệu được render từ lịch sử tin nhắn.
 //- =====================================================================
 aside.info-panel#info-panel
   .info-profile
@@ -58,8 +58,19 @@ aside.info-panel#info-panel
 
   section.info-section
     h3 Tài liệu đã gửi
-    .info-files#info-files
-    p.info-empty#info-files-empty Chưa có tài liệu nào
+    - const sharedFiles = (chats || []).flatMap(chat => chat.files || []).filter(file => typeof file?.fileUrl === "string" && /^https?:\/\//i.test(file.fileUrl)).reverse()
+    if sharedFiles.length
+      ul.info-files#info-files
+        each file in sharedFiles
+          - const downloadUrl = file.fileUrl.replace('/upload/', '/upload/fl_attachment/')
+          li
+            a.info-file(href=downloadUrl download=file.fileName)
+              span.info-file-icon
+                i.fa-solid.fa-file-lines(aria-hidden="true")
+              span.info-file-name= file.fileName
+              i.fa-solid.fa-download.info-file-download(aria-hidden="true")
+    else
+      p.info-empty#info-files-empty Chưa có tài liệu nào
 
   if myRoomChat.typeRoom === "group"
     if myRoomChat.myRole === "member"

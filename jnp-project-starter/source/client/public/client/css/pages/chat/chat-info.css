@@ -181,9 +181,59 @@ body .main-row .info-panel .info-section .info-empty[hidden] {
 }
 
 body .main-row .info-panel .info-section .info-files {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+  max-height: 320px;
+  margin: 0;
+  padding: 3px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.info-panel .info-file {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 8px;
+  border: 1px solid #dce6f4;
+  border-radius: 12px;
+  background: #f4f8ff;
+  color: #182b46;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.info-panel .info-file:hover {
+  border-color: #a4c6f5;
+  background: #eaf3ff;
+}
+
+.info-panel .info-file:focus-visible {
+  outline: 2px solid #225ba8;
+  outline-offset: 1px;
+}
+
+.info-panel .info-file-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #dceaff;
+  color: #225ba8;
+  font-size: 16px;
+}
+
+.info-panel .info-file-name {
+  overflow-wrap: anywhere;
+}
+
+.info-panel .info-file-download {
+  color: #225ba8;
 }
 
 body .main-row .info-panel .info-members-toggle {
