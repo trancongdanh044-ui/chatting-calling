@@ -82,45 +82,45 @@ var Call = (function () {
     if (!peer || msg.fromUserId !== peer.id) return;      // tín hiệu không thuộc cuộc gọi hiện tại
     try {
       switch (msg.type) {
-      case "accept":                                       // B đã nghe máy → A tạo offer
-        clearTimeout(ringTimer);
-        setState("connecting");
-        createPeerConnection();
-        var offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        signal("offer", { sdp: { type: offer.type, sdp: offer.sdp } });
-        break;
-      case "offer":                                        // B nhận offer → trả answer
-        await pc.setRemoteDescription(msg.sdp);
-        flushCandidates();
-        var answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        signal("answer", { sdp: { type: answer.type, sdp: answer.sdp } });
-        break;
-      case "answer":                                       // A nhận answer
-        await pc.setRemoteDescription(msg.sdp);
-        flushCandidates();
-        break;
-      case "ice":                                          // đường kết nối từ phía bên kia
-        if (pc && pc.remoteDescription) await pc.addIceCandidate(msg.candidate);
-        else pendingCandidates.push(msg.candidate);
-        break;
-      case "reject":
-        UI.toast(msg.reason === "busy" ? peer.name + " đang bận" : (msg.reason === "timeout" ? peer.name + " không trả lời" : peer.name + " đã từ chối cuộc gọi"), "info");
-        cleanup();
-        break;
-      case "unavailable":
-        UI.toast(peer.name + " hiện không trực tuyến", "info");
-        cleanup();
-        break;
-      case "cancel":
-        UI.toast("Cuộc gọi nhỡ từ " + peer.name, "info");
-        cleanup();
-        break;
-      case "end":
-        UI.toast("Cuộc gọi đã kết thúc", "info");
-        cleanup();
-        break;
+        case "accept":                                       // B đã nghe máy → A tạo offer
+          clearTimeout(ringTimer);
+          setState("connecting");
+          createPeerConnection();
+          var offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          signal("offer", { sdp: { type: offer.type, sdp: offer.sdp } });
+          break;
+        case "offer":                                        // B nhận offer → trả answer
+          await pc.setRemoteDescription(msg.sdp);
+          flushCandidates();
+          var answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          signal("answer", { sdp: { type: answer.type, sdp: answer.sdp } });
+          break;
+        case "answer":                                       // A nhận answer
+          await pc.setRemoteDescription(msg.sdp);
+          flushCandidates();
+          break;
+        case "ice":                                          // đường kết nối từ phía bên kia
+          if (pc && pc.remoteDescription) await pc.addIceCandidate(msg.candidate);
+          else pendingCandidates.push(msg.candidate);
+          break;
+        case "reject":
+          UI.toast(msg.reason === "busy" ? peer.name + " đang bận" : (msg.reason === "timeout" ? peer.name + " không trả lời" : peer.name + " đã từ chối cuộc gọi"), "info");
+          cleanup();
+          break;
+        case "unavailable":
+          UI.toast(peer.name + " hiện không trực tuyến", "info");
+          cleanup();
+          break;
+        case "cancel":
+          UI.toast("Cuộc gọi nhỡ từ " + peer.name, "info");
+          cleanup();
+          break;
+        case "end":
+          UI.toast("Cuộc gọi đã kết thúc", "info");
+          cleanup();
+          break;
       }
     } catch (error) {
       console.error("WebRTC signaling error:", error);
@@ -157,7 +157,7 @@ var Call = (function () {
       } else { UI.toast("Không tìm thấy micro", "error"); return false; }
     }
     $("local-video").srcObject = localStream;
-    $("local-video").play().catch(function () {});
+    $("local-video").play().catch(function () { });
     return true;
   }
 
@@ -170,7 +170,7 @@ var Call = (function () {
     pc.ontrack = function (e) {                            // nhận được hình/tiếng của đối phương
       if (e.streams && e.streams[0]) {
         $("remote-video").srcObject = e.streams[0];
-        $("remote-video").play().catch(function () {});
+        $("remote-video").play().catch(function () { });
       }
       if (callType === "video") $("call-window").classList.add("has-remote");
     };

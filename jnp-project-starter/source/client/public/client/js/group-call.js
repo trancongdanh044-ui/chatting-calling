@@ -5,9 +5,9 @@
 // nên chỉ phù hợp nhóm nhỏ (tối đa 4 người – xem MAX_PARTICIPANTS ở server).
 // Signaling dùng MỘT sự kiện socket.io: "GROUP_CALL_SIGNAL", kèm trường `type`:
 //
-//   client → server : join (vào/bắt đầu gọi) · leave · offer · answer · ice
+//   client → server : join (vào/bắt đầu gọi) · leave · offer · answer · ice · screen-share (bật/tắt chia sẻ màn hình)
 //   server → client : invite (có cuộc gọi nhóm) · joined (mình đã vào, kèm danh sách người đang gọi)
-//                     participant-joined / participant-left · offer · answer · ice
+//                     participant-joined / participant-left · offer · answer · ice · screen-share
 //                     ended (cuộc gọi đã kết thúc) · full (đủ người) · error
 //
 // Luồng: A bấm gọi → join → cả nhóm nhận invite → B bấm Trả lời → join →
@@ -25,6 +25,7 @@ var GroupCall = (function () {
   var room = null;                 // { roomId, name, avatar } – nhóm đang gọi
   var callType = "video";          // "video" | "audio"
   var localStream = null;
+  var screenStream = null;         // luồng chia sẻ màn hình (nếu đang chia sẻ)
   var peers = {};                  // userId -> { id, name, avatar, pc, tile, pending: [] }
   var invite = null;               // lời mời đang hiển thị
   var inviteTimer = null, ringTimer = null, tickTimer = null;
@@ -70,7 +71,9 @@ var GroupCall = (function () {
       }
       for (var i = 0; i < msg.participants.length; i++) {
         var p = msg.participants[i];
-        await sendOffer(ensurePeer(p.userId, p.name, p.avatar));
+        var existing = ensurePeer(p.userId, p.name, p.avatar);
+        if (p.sharing) setSharing(existing.tile, true);   // người này đang chia sẻ màn hình từ trước
+        await sendOffer(existing);
       }
       break;
     case "participant-joined":                           // có người vào sau → chờ họ gửi offer
@@ -79,6 +82,9 @@ var GroupCall = (function () {
       break;
     case "participant-left":
       removePeer(msg.userId, true);
+      break;
+    case "screen-share":                                // ai đó bật/tắt chia sẻ màn hình
+      if (peers[msg.userId]) setSharing(peers[msg.userId].tile, msg.sharing === true);
       break;
     case "offer": case "answer": case "ice":
       await onPeerSignal(msg);
@@ -100,7 +106,11 @@ var GroupCall = (function () {
     clearTimeout(ringTimer);
     var tile = createTile(name, avatar, false);
     var pc = new RTCPeerConnection({ iceServers: cfg.ICE_SERVERS });
-    localStream.getTracks().forEach(function (track) { pc.addTrack(track, localStream); });
+    localStream.getTracks().forEach(function (track) {
+      // người mới vào khi mình đang chia sẻ → gửi luôn màn hình thay vì camera
+      var out = (track.kind === "video" && screenStream) ? screenStream.getVideoTracks()[0] : track;
+      pc.addTrack(out, localStream);
+    });
 
     pc.onicecandidate = function (e) { if (e.candidate) signal("ice", { toUserId: userId, candidate: e.candidate }); };
     pc.ontrack = function (e) {
@@ -213,6 +223,7 @@ var GroupCall = (function () {
     var label = document.createElement("span");
     label.className = "gc-name";
     label.textContent = isLocal ? "Bạn" : name;
+    tile.dataset.label = label.textContent;
     tile.appendChild(video);
     tile.appendChild(img);
     tile.appendChild(label);
@@ -229,6 +240,8 @@ var GroupCall = (function () {
   function showWindow() {
     $("gc-name").textContent = room.name;
     $("gc-cam").hidden = localStream.getVideoTracks().length === 0;
+    // Chỉ hiện nút chia sẻ khi trình duyệt hỗ trợ (điện thoại thường không) và cuộc gọi có video
+    $("gc-screen").hidden = !(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) || localStream.getVideoTracks().length === 0;
     $("gc-window").hidden = false;
     if ($("gc-grid").querySelector(".local")) return;
     var tile = createTile(myName, myAvatar, true);       // khung hình của chính mình
@@ -257,11 +270,13 @@ var GroupCall = (function () {
     Object.keys(peers).forEach(function (id) { peers[id].pc.close(); });
     peers = {};
     if (localStream) localStream.getTracks().forEach(function (t) { t.stop(); });
-    localStream = null;
+    if (screenStream) screenStream.getTracks().forEach(function (t) { t.stop(); });
+    localStream = screenStream = null;
     $("gc-grid").innerHTML = "";
     $("gc-window").hidden = true;
     $("gc-timer").hidden = true;
     ["gc-mic", "gc-cam"].forEach(function (id) { $(id).classList.remove("off"); });
+    $("gc-screen").classList.remove("on");
     $("gc-mic").firstElementChild.className = "fa-solid fa-microphone";
     $("gc-cam").firstElementChild.className = "fa-solid fa-video";
     room = null;
@@ -320,10 +335,60 @@ var GroupCall = (function () {
     tracks.forEach(function (t) { t.enabled = enable; });
     button.classList.toggle("off", !enable);
     button.firstElementChild.className = "fa-solid " + (enable ? onIcon : offIcon);
-    if (kind === "video") $("gc-grid").querySelector(".local").classList.toggle("has-video", enable);
+    if (kind === "video" && !screenStream) $("gc-grid").querySelector(".local").classList.toggle("has-video", enable);   // đang chia sẻ thì khung của mình đang hiện màn hình
   }
   $("gc-mic").addEventListener("click", function () { if (localStream) toggleTracks("audio", this, "fa-microphone", "fa-microphone-slash"); });
   $("gc-cam").addEventListener("click", function () { if (localStream) toggleTracks("video", this, "fa-video", "fa-video-slash"); });
+
+  // Chia sẻ màn hình: thay track camera bằng track màn hình trên MỌI kết nối (không cần đàm phán lại)
+  function replaceVideoTrack(track) {
+    Object.keys(peers).forEach(function (id) {
+      var sender = peers[id].pc.getSenders().find(function (s) { return s.track && s.track.kind === "video"; });
+      if (sender) sender.replaceTrack(track).catch(function (err) { console.warn("Không đổi được track video:", err); });
+    });
+  }
+
+  // Đánh dấu khung hình đang chia sẻ màn hình (hiện đủ khung + ghi chú trên nhãn tên)
+  function setSharing(tile, on) {
+    tile.classList.toggle("sharing", on);
+    tile.querySelector(".gc-name").textContent = tile.dataset.label + (on ? " (đang chia sẻ màn hình)" : "");
+  }
+
+  function stopScreenShare() {
+    if (!screenStream) return;
+    screenStream.getTracks().forEach(function (t) { t.stop(); });
+    screenStream = null;
+    $("gc-screen").classList.remove("on");
+    if (!localStream) return;
+    var cameraTrack = localStream.getVideoTracks()[0];
+    if (cameraTrack) replaceVideoTrack(cameraTrack);       // trả lại camera cho mọi người
+    var local = $("gc-grid").querySelector(".local");
+    if (local) {
+      local.querySelector("video").srcObject = localStream;
+      local.classList.toggle("has-video", Boolean(cameraTrack && cameraTrack.enabled));
+      setSharing(local, false);
+    }
+    signal("screen-share", { sharing: false });
+  }
+
+  $("gc-screen").addEventListener("click", async function () {
+    if (!localStream) return;
+    if (screenStream) return stopScreenShare();
+    if (!navigator.mediaDevices.getDisplayMedia) return UI.toast("Trình duyệt chưa hỗ trợ chia sẻ màn hình", "error");
+    var stream;
+    try { stream = await navigator.mediaDevices.getDisplayMedia({ video: true }); } catch (err) { return; }   // người dùng huỷ chọn
+    if (!localStream) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }                      // cuộc gọi đã kết thúc trong lúc chọn
+    screenStream = stream;
+    var track = stream.getVideoTracks()[0];
+    track.onended = stopScreenShare;                       // người dùng bấm "Dừng chia sẻ" của trình duyệt
+    replaceVideoTrack(track);
+    var local = $("gc-grid").querySelector(".local");
+    local.querySelector("video").srcObject = stream;
+    local.classList.add("has-video");
+    setSharing(local, true);
+    this.classList.add("on");
+    signal("screen-share", { sharing: true });
+  });
 
   return { start: start, isBusy: isBusy };
 })();

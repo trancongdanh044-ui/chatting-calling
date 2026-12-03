@@ -9,7 +9,7 @@ const PEER_SIGNALS = new Set(['offer', 'answer', 'ice']);
 // offer/answer/ice giữa từng cặp; hình và tiếng đi thẳng giữa các trình duyệt.
 // Danh tính luôn lấy từ socket đã xác thực, client không tự khai báo.
 module.exports = (io = global._io) => {
-  const calls = new Map();     // roomChatId -> { callerId, connectedAt, callType, memberIds, participants: Map(userId -> { socketId, name, avatar }) }
+  const calls = new Map();     // roomChatId -> { callerId, connectedAt, callType, memberIds, participants: Map(userId -> { socketId, name, avatar, sharing }) }
   const userRoom = new Map();  // userId -> roomChatId (người đang ở trong một cuộc gọi nhóm)
 
   const send = (target, payload) => io.to(target).emit('GROUP_CALL_SIGNAL', payload);
@@ -108,8 +108,9 @@ module.exports = (io = global._io) => {
             return send(socket.id, { type: 'full', roomChatId, max: MAX_PARTICIPANTS });
           }
 
-          const others = [...call.participants].map(([id, p]) => ({ userId: id, name: p.name, avatar: p.avatar }));
-          call.participants.set(userId, { socketId: socket.id, name: socket.userName, avatar: socket.userAvatar });
+          // sharing: để người mới vào sau biết ai đang chia sẻ màn hình
+          const others = [...call.participants].map(([id, p]) => ({ userId: id, name: p.name, avatar: p.avatar, sharing: Boolean(p.sharing) }));
+          call.participants.set(userId, { socketId: socket.id, name: socket.userName, avatar: socket.userAvatar, sharing: false });
           userRoom.set(userId, roomChatId);
 
           // <-- 7. GHI NHẬN THỜI ĐIỂM BẮT ĐẦU NÓI CHUYỆN KHI CÓ TỪ 2 NGƯỜI TRỞ LÊN
@@ -147,6 +148,19 @@ module.exports = (io = global._io) => {
         // ----- Rời cuộc gọi -----
         if (type === 'leave') {
           if (userRoom.get(userId) === roomChatId) await leaveCall(userId, socket.id); // <-- THÊM AWAIT
+          return;
+        }
+
+        // ----- Bật/tắt chia sẻ màn hình: chỉ báo trạng thái cho mọi người (hình ảnh vẫn đi thẳng giữa các trình duyệt) -----
+        if (type === 'screen-share') {
+          if (userRoom.get(userId) !== roomChatId) return;
+          const call = calls.get(roomChatId);
+          const me = call && call.participants.get(userId);
+          if (!me || me.socketId !== socket.id) return;
+          me.sharing = raw.sharing === true;
+          call.participants.forEach((p, id) => {
+            if (id !== userId) send(p.socketId, { type: 'screen-share', roomChatId, userId, sharing: me.sharing });
+          });
           return;
         }
 

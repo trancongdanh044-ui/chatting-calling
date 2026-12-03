@@ -54,6 +54,9 @@
 .gc-tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
 .gc-tile.has-video video { display: block; }
 .gc-tile.local video { transform: scaleX(-1); }
+.gc-tile.sharing video { object-fit: contain; background: #000; }   /* màn hình chia sẻ: hiện đủ khung, không cắt, không lật gương */
+.gc-tile.local.sharing video { transform: none; }
+.gc-tile.sharing { outline: 2px solid var(--accent); outline-offset: -2px; }
 .gc-tile .gc-avatar { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; }
 .gc-tile.has-video .gc-avatar { display: none; }
 .gc-name { position: absolute; left: 10px; bottom: 8px; padding: 3px 10px; border-radius: 999px; background: rgba(0,0,0,.55); font-size: 13px; }

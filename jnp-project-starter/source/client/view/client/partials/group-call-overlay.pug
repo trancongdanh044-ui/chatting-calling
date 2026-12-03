@@ -2,7 +2,7 @@
 //- group-call-overlay.pug – GIAO DIỆN GỌI NHÓM
 //- Nằm sẵn trong layout, ẩn cho tới khi có cuộc gọi nhóm. Logic: js/group-call.js
 //-   1) #gc-incoming : hộp "nhóm đang gọi" (Trả lời / Từ chối)
-//-   2) #gc-window   : lưới video các thành viên + nút micro/camera/rời cuộc gọi
+//-   2) #gc-window   : lưới video các thành viên + nút micro/camera/chia sẻ màn hình/rời cuộc gọi
 //- =====================================================================
 #gc-incoming.call-incoming(hidden)
   .avatar
@@ -27,5 +27,7 @@
       i.fa-solid.fa-microphone
     button.round-btn#gc-cam(type="button", aria-label="Bật/tắt camera")
       i.fa-solid.fa-video
+    button.round-btn#gc-screen(type="button", aria-label="Chia sẻ màn hình")
+      i.fa-solid.fa-display
     button.round-btn.hangup#gc-hangup(type="button", aria-label="Rời cuộc gọi")
       i.fa-solid.fa-phone-slash
