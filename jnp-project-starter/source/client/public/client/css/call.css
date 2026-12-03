@@ -57,11 +57,24 @@
 .gc-tile.sharing video { object-fit: contain; background: #000; }   /* màn hình chia sẻ: hiện đủ khung, không cắt, không lật gương */
 .gc-tile.local.sharing video { transform: none; }
 .gc-tile.sharing { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Ghim: khung được ghim chiếm cột lớn bên trái, các khung còn lại xếp dọc bên phải */
+.gc-pin { position: absolute; top: 8px; right: 8px; z-index: 2; width: 34px; height: 34px; border: 0; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(0,0,0,.55); font-size: 14px; opacity: 0; transition: opacity .15s, background .15s; cursor: pointer; }
+.gc-tile:hover .gc-pin, .gc-pin:focus-visible, .gc-tile.pinned .gc-pin { opacity: 1; }
+.gc-tile.pinned .gc-pin { background: var(--accent); }
+@media (hover: none) { .gc-pin { opacity: 1; } }                   /* điện thoại không có hover nên luôn hiện nút */
+.gc-grid.has-pin[data-count] { grid-template-columns: minmax(0, 1fr) 220px; grid-template-rows: repeat(var(--others, 1), minmax(0, 1fr)); }
+.gc-grid.has-pin .gc-tile.pinned { grid-column: 1; grid-row: 1 / -1; }
+.gc-grid.has-pin .gc-tile:not(.pinned) .gc-avatar { width: 56px; height: 56px; }
 .gc-tile .gc-avatar { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; }
 .gc-tile.has-video .gc-avatar { display: none; }
 .gc-name { position: absolute; left: 10px; bottom: 8px; padding: 3px 10px; border-radius: 999px; background: rgba(0,0,0,.55); font-size: 13px; }
 .gc-controls { position: absolute; left: 0; right: 0; bottom: 28px; display: flex; justify-content: center; gap: 16px; z-index: 3; }
 @media (max-width: 600px) { .gc-grid[data-count="2"], .gc-grid[data-count="3"], .gc-grid[data-count="4"] { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {                                         /* điện thoại: khung ghim ở trên, các khung nhỏ xếp hàng ngang bên dưới */
+  .gc-grid.has-pin[data-count] { grid-template-columns: repeat(var(--others, 1), minmax(0, 1fr)); grid-template-rows: minmax(0, 3fr) minmax(0, 1fr); }
+  .gc-grid.has-pin .gc-tile.pinned { grid-column: 1 / -1; grid-row: 1; }
+}
 
 /* Các kiểu dùng chung của bản nguồn, giới hạn trong giao diện cuộc gọi. */
 .call-incoming, .call-window, .gc-window {

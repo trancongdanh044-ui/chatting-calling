@@ -26,6 +26,7 @@ var GroupCall = (function () {
   var callType = "video";          // "video" | "audio"
   var localStream = null;
   var screenStream = null;         // luồng chia sẻ màn hình (nếu đang chia sẻ)
+  var pinnedTile = null;           // khung đang được ghim (phóng to), null = chia lưới đều
   var peers = {};                  // userId -> { id, name, avatar, pc, tile, pending: [] }
   var invite = null;               // lời mời đang hiển thị
   var inviteTimer = null, ringTimer = null, tickTimer = null;
@@ -72,7 +73,7 @@ var GroupCall = (function () {
       for (var i = 0; i < msg.participants.length; i++) {
         var p = msg.participants[i];
         var existing = ensurePeer(p.userId, p.name, p.avatar);
-        if (p.sharing) setSharing(existing.tile, true);   // người này đang chia sẻ màn hình từ trước
+        if (p.sharing) remoteSharing(existing.tile, true);   // người này đang chia sẻ màn hình từ trước
         await sendOffer(existing);
       }
       break;
@@ -84,7 +85,7 @@ var GroupCall = (function () {
       removePeer(msg.userId, true);
       break;
     case "screen-share":                                // ai đó bật/tắt chia sẻ màn hình
-      if (peers[msg.userId]) setSharing(peers[msg.userId].tile, msg.sharing === true);
+      if (peers[msg.userId]) remoteSharing(peers[msg.userId].tile, msg.sharing === true);
       break;
     case "offer": case "answer": case "ice":
       await onPeerSignal(msg);
@@ -177,6 +178,7 @@ var GroupCall = (function () {
     var peer = peers[userId];
     if (!peer) return;
     peer.pc.close();
+    if (pinnedTile === peer.tile) setPin(null);          // người được ghim rời đi → về lưới đều
     peer.tile.remove();
     delete peers[userId];
     updateLayout();
@@ -224,9 +226,19 @@ var GroupCall = (function () {
     label.className = "gc-name";
     label.textContent = isLocal ? "Bạn" : name;
     tile.dataset.label = label.textContent;
+    var pin = document.createElement("button");           // nút ghim: phóng to khung này
+    pin.type = "button";
+    pin.className = "gc-pin";
+    pin.title = pin.ariaLabel = "Ghim";
+    pin.innerHTML = '<i class="fa-solid fa-thumbtack"></i>';
+    pin.addEventListener("click", function () {
+      delete tile.dataset.autoPin;                        // người dùng tự chọn thì không tự bỏ ghim nữa
+      setPin(pinnedTile === tile ? null : tile);
+    });
     tile.appendChild(video);
     tile.appendChild(img);
     tile.appendChild(label);
+    tile.appendChild(pin);
     $("gc-grid").appendChild(tile);
     return tile;
   }
@@ -234,6 +246,7 @@ var GroupCall = (function () {
   function updateLayout() {
     var grid = $("gc-grid");
     grid.dataset.count = grid.children.length;
+    grid.style.setProperty("--others", Math.max(1, grid.children.length - 1));   // số khung nhỏ cạnh khung được ghim
     $("gc-count").textContent = grid.children.length + " người";
   }
 
@@ -273,6 +286,8 @@ var GroupCall = (function () {
     if (screenStream) screenStream.getTracks().forEach(function (t) { t.stop(); });
     localStream = screenStream = null;
     $("gc-grid").innerHTML = "";
+    $("gc-grid").classList.remove("has-pin");
+    pinnedTile = null;
     $("gc-window").hidden = true;
     $("gc-timer").hidden = true;
     ["gc-mic", "gc-cam"].forEach(function (id) { $(id).classList.remove("off"); });
@@ -352,6 +367,27 @@ var GroupCall = (function () {
   function setSharing(tile, on) {
     tile.classList.toggle("sharing", on);
     tile.querySelector(".gc-name").textContent = tile.dataset.label + (on ? " (đang chia sẻ màn hình)" : "");
+  }
+
+  // Ghim một khung (tile) để phóng to; setPin(null) để bỏ ghim
+  function setPin(tile) {
+    if (pinnedTile) {
+      pinnedTile.classList.remove("pinned");
+      pinnedTile.querySelector(".gc-pin").title = "Ghim";
+    }
+    pinnedTile = tile;
+    if (tile) {
+      tile.classList.add("pinned");
+      tile.querySelector(".gc-pin").title = "Bỏ ghim";
+    }
+    $("gc-grid").classList.toggle("has-pin", Boolean(tile) && $("gc-grid").children.length > 1);
+  }
+
+  // Người khác bật/tắt chia sẻ màn hình: tự ghim màn hình của họ để dễ xem, họ dừng thì tự bỏ ghim
+  function remoteSharing(tile, on) {
+    setSharing(tile, on);
+    if (on) { tile.dataset.autoPin = "1"; setPin(tile); }
+    else if (pinnedTile === tile && tile.dataset.autoPin) setPin(null);
   }
 
   function stopScreenShare() {
