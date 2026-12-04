@@ -95,9 +95,19 @@ if (messageForm) {
     const content = input.value.trim();
     const selectedFiles = upload.cachedFileArray || [];
     let images = [];
-    console.log(content);
+    // console.log(content);
     let documents = [];
-
+    console.log(selectedFiles);
+    const dataSize = selectedFiles.reduce((sum, file) => sum + file.size, 0);
+    console.log(dataSize);
+    if(dataSize > 5*1014*1024){
+      alert("Bạn không thể gửi cùng lúc tổng dung lượng file quá 5 MB !");
+      return;
+    }
+    if(selectedFiles.length > 6){
+      alert("Bạn không thể gửi cùng lúc nhiều hơn 6 tệp !");
+      return;
+    }
     for (const file of selectedFiles) {
       if (file.type.startsWith("image/")) {
         images.push(file);
@@ -510,7 +520,7 @@ if (document.readyState === "complete") {
   window.addEventListener("load", scrollToLatestMessage, { once: true });
 }
 
-// Xem thêm file và xem gọn
+// Xem thêm file và thu gọn
 const infoFiles = document.querySelector("#info-files");
 if(infoFiles){
   const sharedFiles = JSON.parse(infoFiles.getAttribute("sharedFiles"));
@@ -535,6 +545,7 @@ if(infoFiles){
         itemFile.innerHTML = htmlFiles;
         infoFiles.append(itemFile);
       }
+      infoFiles.scrollTop = infoFiles.scrollHeight;
       btnViewAddFile.hidden = end === sharedFiles.length;
       if(btnViewAddFile.hidden){
         const btnViewBriefFile = document.querySelector("[btn-view-brief-file]");
