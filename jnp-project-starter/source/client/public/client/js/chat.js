@@ -509,3 +509,60 @@ if (document.readyState === "complete") {
 } else {
   window.addEventListener("load", scrollToLatestMessage, { once: true });
 }
+
+// Xem thêm file và xem gọn
+const infoFiles = document.querySelector("#info-files");
+if(infoFiles){
+  const sharedFiles = JSON.parse(infoFiles.getAttribute("sharedFiles"));
+  console.log(sharedFiles);
+  const btnViewAddFile = document.querySelector("[btn-view-add-file]");
+  if(btnViewAddFile){
+    btnViewAddFile.addEventListener('click', () => {
+      const start = infoFiles.children.length;
+      const end = Math.min(start + 3, sharedFiles.length);
+      for(let i = start; i < end; ++i){
+        const itemFile = document.createElement("li");
+        const file = sharedFiles[i];
+        let htmlFiles = `
+          <a class="info-file" href=${file.fileUrl} download=${file.fileName}>
+            <span class="info-file-icon">
+              <i class="fa-solid fa-file-lines" aria-hidden="true"></i>
+            </span>
+            <span class="info-file-name">${file.fileName}</span>
+            <i class="fa-solid fa-download info-file-download" aria-hidden="true"></i>
+          </a>
+        `;
+        itemFile.innerHTML = htmlFiles;
+        infoFiles.append(itemFile);
+      }
+      btnViewAddFile.hidden = end === sharedFiles.length;
+      if(btnViewAddFile.hidden){
+        const btnViewBriefFile = document.querySelector("[btn-view-brief-file]");
+        if(btnViewBriefFile){
+          btnViewBriefFile.hidden = false;
+          btnViewBriefFile.addEventListener('click', () =>{
+            infoFiles.replaceChildren();
+            for(let i = 0; i < parseInt(Math.min(3, sharedFiles.length)); ++i){
+              const itemFile = document.createElement("li");
+              const file = sharedFiles[i];
+              let htmlFiles = `
+                <a class="info-file" href=${file.fileUrl} download=${file.fileName}>
+                  <span class="info-file-icon">
+                    <i class="fa-solid fa-file-lines" aria-hidden="true"></i>
+                  </span>
+                  <span class="info-file-name">${file.fileName}</span>
+                  <i class="fa-solid fa-download info-file-download" aria-hidden="true"></i>
+                </a>
+              `;
+              itemFile.innerHTML = htmlFiles;
+              infoFiles.append(itemFile);
+            }
+            btnViewAddFile.hidden = false;
+            btnViewBriefFile.hidden = true;  
+          });
+        }
+      }
+    });
+  }
+}
+// Hết xem thêm file và xem gọn

@@ -13,7 +13,6 @@ aside.info-panel#info-panel
       p.muted #{myRoomChat.users.length} thành viên
 
   .info-actions
-    //- Tắt thông báo: lưu tạm trên trình duyệt (chưa có backend)
     if(myRoomChat.typeRoom === "group")
       a#btn-mute(href=`/group/${myRoomChat._id}/add-member`)
         span.icon-btn
@@ -60,8 +59,10 @@ aside.info-panel#info-panel
     h3 Tài liệu đã gửi
     - const sharedFiles = (chats || []).flatMap(chat => chat.files || []).filter(file => typeof file?.fileUrl === "string" && /^https?:\/\//i.test(file.fileUrl)).reverse()
     if sharedFiles.length
-      ul.info-files#info-files
-        each file in sharedFiles
+      ul(class="info-files" id="info-files" sharedFiles=sharedFiles)
+        -const minLengthFiles = Math.min(3, sharedFiles.length)
+        - for(let i = 0; i < minLengthFiles; ++i)
+          - const file = sharedFiles[i]
           - const downloadUrl = file.fileUrl.replace('/upload/', '/upload/fl_attachment/')
           li
             a.info-file(href=downloadUrl download=file.fileName)
@@ -69,6 +70,9 @@ aside.info-panel#info-panel
                 i.fa-solid.fa-file-lines(aria-hidden="true")
               span.info-file-name= file.fileName
               i.fa-solid.fa-download.info-file-download(aria-hidden="true")
+      if(sharedFiles.length > 3)
+        div(class="btn-view-add" btn-view-add-file style="cursor: pointer") Xem thêm
+        div(class="btn-brief-file" btn-view-brief-file hidden style="cursor: pointer") Thu gọn
     else
       p.info-empty#info-files-empty Chưa có tài liệu nào
 
